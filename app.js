@@ -29,17 +29,122 @@ const need = name => files[name] ? Promise.resolve(files[name]) : waiting[name] 
 
 /* ---------- live feed ---------- */
 const API = "https://site.api.espn.com/apis/";
-const LEAGUES = [
-  ["nfl", "NFL", "football/nfl", "Football"], ["cfb", "College football", "football/college-football", "Football"],
-  ["nba", "NBA", "basketball/nba", "Basketball"], ["wnba", "WNBA", "basketball/wnba", "Basketball"],
-  ["mcb", "Men's college basketball", "basketball/mens-college-basketball", "Basketball"],
-  ["wcb", "Women's college basketball", "basketball/womens-college-basketball", "Basketball"],
-  ["mlb", "MLB", "baseball/mlb", "Baseball"], ["nhl", "NHL", "hockey/nhl", "Hockey"],
-  ["epl", "Premier League", "soccer/eng.1", "Soccer"], ["ucl", "Champions League", "soccer/uefa.champions", "Soccer"],
-  ["liga", "La Liga", "soccer/esp.1", "Soccer"], ["seriea", "Serie A", "soccer/ita.1", "Soccer"],
-  ["bund", "Bundesliga", "soccer/ger.1", "Soccer"], ["ligue1", "Ligue 1", "soccer/fra.1", "Soccer"],
-  ["mls", "MLS", "soccer/usa.1", "Soccer"], ["f1", "Formula 1", "racing/f1", "Racing"], ["ufc", "UFC", "mma/ufc", "Fighting"],
-].map(([id, name, path, sport]) => ({id, name, path, sport}));
+/* id, name, path in the feed, and "-" where the feed has no standings */
+const FEED = {
+  Football: `nfl|NFL|football/nfl
+    cfb|College football|football/college-football
+    ufl|UFL|football/ufl`,
+  Basketball: `nba|NBA|basketball/nba
+    wnba|WNBA|basketball/wnba
+    mcb|Men's college basketball|basketball/mens-college-basketball
+    wcb|Women's college basketball|basketball/womens-college-basketball
+    gleague|NBA G League|basketball/nba-development
+    nbl|Australian NBL|basketball/nbl
+    fiba|FIBA World Cup|basketball/fiba|-`,
+  Baseball: `mlb|MLB|baseball/mlb
+    cbase|College baseball|baseball/college-baseball
+    csoft|College softball|baseball/college-softball|-
+    wbc|World Baseball Classic|baseball/world-baseball-classic|-
+    carib|Caribbean Series|baseball/caribbean-series|-`,
+  Hockey: `nhl|NHL|hockey/nhl
+    pwhl|PWHL|hockey/pwhl
+    mch|Men's college hockey|hockey/mens-college-hockey
+    wch|Women's college hockey|hockey/womens-college-hockey|-
+    omh|Olympic men's hockey|hockey/olympics-mens-ice-hockey|-`,
+  Soccer: `wc|Men's World Cup|soccer/fifa.world|-
+    wwc|Women's World Cup|soccer/fifa.wwc|-
+    ucl|Champions League|soccer/uefa.champions
+    uwcl|Women's Champions League|soccer/uefa.wchampions|-
+    epl|Premier League|soccer/eng.1
+    wsl|Women's Super League|soccer/eng.w.1
+    liga|La Liga|soccer/esp.1
+    seriea|Serie A|soccer/ita.1
+    bund|Bundesliga|soccer/ger.1
+    ligue1|Ligue 1|soccer/fra.1
+    mls|MLS|soccer/usa.1
+    nwsl|NWSL|soccer/usa.nwsl
+    mx|Liga MX|soccer/mex.1
+    fr|Men's internationals|soccer/fifa.friendly|-
+    frw|Women's internationals|soccer/fifa.friendly.w|-
+    unl|UEFA Nations League|soccer/uefa.nations
+    afcon|Africa Cup of Nations|soccer/caf.nations
+    wcqe|World Cup qualifying, Europe|soccer/fifa.worldq.uefa|-
+    uel|Europa League|soccer/uefa.europa
+    uecl|Conference League|soccer/uefa.europa.conf|-
+    lib|Copa Libertadores|soccer/conmebol.libertadores
+    suda|Copa Sudamericana|soccer/conmebol.sudamericana|-
+    cafcl|CAF Champions League|soccer/caf.champions|-
+    acl|AFC Champions League|soccer/afc.champions|-
+    ccc|Concacaf Champions Cup|soccer/concacaf.champions|-
+    fa|FA Cup|soccer/eng.fa|-
+    efl|Carabao Cup|soccer/eng.league_cup|-
+    eng2|Championship|soccer/eng.2
+    eng3|League One|soccer/eng.3|-
+    eng4|League Two|soccer/eng.4|-
+    sco|Scottish Premiership|soccer/sco.1|-
+    ned|Eredivisie|soccer/ned.1|-
+    por|Portuguese Primeira Liga|soccer/por.1|-
+    bel|Belgian Pro League|soccer/bel.1|-
+    tur|Turkish Super Lig|soccer/tur.1|-
+    gre|Greek Super League|soccer/gre.1|-
+    bra|Brazilian Serie A|soccer/bra.1
+    arg|Argentine Primera|soccer/arg.1|-
+    col|Colombian Primera A|soccer/col.1|-
+    chi|Chilean Primera|soccer/chi.1|-
+    rsa|South African Premiership|soccer/rsa.1
+    nga|Nigerian Professional League|soccer/nga.1
+    gha|Ghanaian Premier League|soccer/gha.1|-
+    ken|Kenyan Premier League|soccer/ken.1|-
+    uga|Ugandan Premier League|soccer/uga.1|-
+    ksa|Saudi Pro League|soccer/ksa.1
+    jpn|J.League|soccer/jpn.1
+    chn|Chinese Super League|soccer/chn.1|-
+    ind|Indian Super League|soccer/ind.1
+    idn|Indonesian Super League|soccer/idn.1|-
+    aus|A-League Men|soccer/aus.1|-
+    usl|USL Championship|soccer/usa.usl.1|-
+    csm|Men's college soccer|soccer/usa.ncaa.m.1|-
+    csw|Women's college soccer|soccer/usa.ncaa.w.1|-`,
+  Cricket: `cricket|Cricket||-`,
+  Tennis: `wta|Women's tennis|tennis/wta|-
+    atp|Men's tennis|tennis/atp|-`,
+  Golf: `lpga|LPGA Tour|golf/lpga|-
+    pga|PGA Tour|golf/pga|-
+    dpwt|DP World Tour|golf/eur|-
+    champ|PGA Tour Champions|golf/champions-tour|-
+    liv|LIV Golf|golf/liv|-`,
+  Racing: `f1|Formula 1|racing/f1
+    nascar|NASCAR Cup|racing/nascar-premier
+    nascar2|NASCAR O'Reilly Series|racing/nascar-secondary|-
+    nascar3|NASCAR Trucks|racing/nascar-truck|-
+    indy|IndyCar|racing/irl`,
+  Rugby: `rwc|Rugby World Cup|rugby/164205|-
+    six|Six Nations|rugby/180659
+    rtest|Rugby internationals|rugby/289234|-
+    rchamp|Rugby Champions Cup|rugby/271937|-
+    urc|United Rugby Championship|rugby/270557
+    prem|English Prem Rugby|rugby/267979
+    top14|French Top 14|rugby/270559
+    super|Super Rugby Pacific|rugby/242041|-
+    mlr|Major League Rugby|rugby/289262|-
+    nrl|Rugby league|rugby-league/3`,
+  Fighting: `ufc|UFC|mma/ufc|-
+    pfl|PFL|mma/pfl|-`,
+  Volleyball: `wvb|Women's college volleyball|volleyball/womens-college-volleyball
+    mvb|Men's college volleyball|volleyball/mens-college-volleyball|-`,
+  Lacrosse: `pll|Premier Lacrosse League|lacrosse/pll
+    nll|National Lacrosse League|lacrosse/nll
+    wlax|Women's college lacrosse|lacrosse/womens-college-lacrosse|-
+    mlax|Men's college lacrosse|lacrosse/mens-college-lacrosse|-`,
+  "More sports": `afl|Australian football (AFL)|australian-football/afl
+    fh|Women's college field hockey|field-hockey/womens-college-field-hockey|-
+    wwp|Women's college water polo|water-polo/womens-college-water-polo|-
+    mwp|Men's college water polo|water-polo/mens-college-water-polo|-`,
+};
+const LEAGUES = Object.entries(FEED).flatMap(([sport, list]) => list.split("\n").map(line => {
+  const [id, name, path, none] = line.trim().split("|");
+  return {id, name, path, sport, table: !none};
+}));
 
 async function getJson(url) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000);
@@ -52,7 +157,10 @@ async function getJson(url) {
 
 /* Turns one league's feed into the few fields the page shows */
 function readFeed(json, league) {
-  const solo = league.id === "f1" || league.id === "ufc";
+  if (league.sport === "Cricket") return readCricket(json, league);
+  if (league.sport === "Tennis") return readTennis(json, league);
+  if (league.sport === "Golf") return readGolf(json, league);
+  const solo = league.sport === "Racing" || league.sport === "Fighting";
   return (json.events || []).map(e => {
     const parts = e.competitions || [];
     const c = solo ? parts.find(p => p.status?.type?.state === "in") || parts.at(-1) : parts[0];
@@ -79,8 +187,43 @@ function readFeed(json, league) {
   }).filter(Boolean);
 }
 
+const stateOf = type => ({state: type?.state || "pre", detail: type?.shortDetail || type?.detail || "", tbd: /TBD/.test(type?.shortDetail || ""),
+  off: /postpon|cancel|suspend|abandon|walkover/i.test(type?.description || "")});
+const noTeam = {color: "", rank: 0, record: "", line: [], abbr: ""};
+
+function readCricket(json, league) {
+  return (json.sports?.[0]?.leagues || []).flatMap(l => (l.events || []).map(e => {
+    const f = e.fullStatus || {};
+    return {id: league.id + e.id, league, at: new Date(e.date), ...stateOf(f.type), detail: f.type?.state === "in" ? "Live" : f.type?.shortDetail || "",
+      group: l.name, sub: f.type?.state === "pre" ? e.title || "" : f.longSummary || e.summary || "", tv: e.broadcast || "", venue: e.location || "", name: e.name, last: "", wide: true,
+      teams: [...(e.competitors || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(c => ({...noTeam, id: c.id, name: c.displayName, full: c.displayName, abbr: c.abbreviation || "",
+        color: (c.color || "").replace("#", ""), score: c.score || "", won: !!c.winner}))};
+  }));
+}
+
+/* Both tours list every event of a Grand Slam, so each keeps its own draws */
+function readTennis(json, league) {
+  const own = league.id === "atp" ? /^men|^boys/i : /^women|^mixed|^girls/i;
+  return (json.events || []).flatMap(e => (e.groupings || []).filter(g => own.test(g.grouping?.displayName || "")).flatMap(g => (g.competitions || [])
+    .filter(c => ymd(new Date(c.date)) === view.date && c.competitors?.length === 2).map(c => ({
+      id: league.id + e.id + "-" + c.id, league, at: new Date(c.date), ...stateOf(c.status?.type), group: `${e.name}, ${g.grouping.displayName.toLowerCase()}`,
+      sub: c.round?.displayName || "", tv: c.broadcast || "", venue: c.venue?.court || c.venue?.fullName || "", name: e.name, last: "",
+      teams: c.competitors.map((p, i) => ({...noTeam, id: p.id, name: p.athlete?.displayName || p.roster?.displayName || p.roster?.shortDisplayName || "TBD", full: "",
+        abbr: p.athlete?.shortName || p.roster?.shortDisplayName || "", record: p.athlete?.flag?.alt || "", won: !!p.winner, line: (p.linescores || []).map(l => l.value),
+        score: (p.linescores || []).filter((l, n) => l.winner ?? l.value > (c.competitors[1 - i].linescores?.[n]?.value ?? 99)).length}))}))));
+}
+
+function readGolf(json, league) {
+  return (json.events || []).map(e => {
+    const c = e.competitions?.[0] || {}, day = d => d ? new Date(d).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"}) : "";
+    return {id: league.id + e.id, league, at: new Date(e.date), ...stateOf(c.status?.type || e.status?.type), name: e.name, tv: c.broadcast || "", venue: "",
+      dates: `${day(e.date)} to ${day(e.endDate)}`, board: [...(c.competitors || [])].sort((a, b) => a.order - b.order).slice(0, 15)
+        .map(p => ({name: p.athlete?.displayName || p.team?.displayName || "TBD", score: typeof p.score === "object" ? p.score?.displayValue : p.score}))};
+  });
+}
+
 /* ---------- scores ---------- */
-const view = {date: ymd(new Date()), filter: "All", open: new Set(), games: {}, failed: new Set(), pending: new Set(), checked: null};
+const view = {date: ymd(new Date()), filter: "All", find: "", long: new Set(), open: new Set(), games: {}, failed: new Set(), pending: new Set(), checked: null};
 let timer, run = 0;
 const mine = new Set(store.get("teams", []));
 const teamKey = (g, t) => `${g.league.id}:${t.id}`;
@@ -89,14 +232,17 @@ const isMine = g => g.teams?.some(t => mine.has(teamKey(g, t)));
 async function loadLeague(league, me) {
   view.pending.add(league.id);
   try {
-    const j = await getJson(`${API}site/v2/sports/${league.path}/scoreboard?dates=${view.date}`);
+    const j = await getJson(league.sport === "Cricket" ? `${API}v2/scoreboard/header?sport=cricket&region=us&lang=en&dates=${view.date}` : `${API}site/v2/sports/${league.path}/scoreboard?dates=${view.date}`);
     if (me !== run) return;
     view.games[league.id] = readFeed(j, league);
     view.failed.delete(league.id);
     view.checked = new Date();
   } catch { if (me === run) view.failed.add(league.id); }
-  if (me === run) { view.pending.delete(league.id); drawGames(); }
+  if (me === run) { view.pending.delete(league.id); soonDraw(); }
 }
+/* Many leagues answer at once: draw at most five times a second */
+let drawTimer;
+const soonDraw = () => { drawTimer ??= setTimeout(() => { drawTimer = undefined; drawGames(); }, 200); };
 
 function refresh(all) {
   clearTimeout(timer);
@@ -104,7 +250,10 @@ function refresh(all) {
   if (all) { view.pending.clear(); }
   const soon = g => g.state === "in" || (g.state === "pre" && !g.off && g.at - Date.now() < 6e5);
   const list = LEAGUES.filter(l => all || view.failed.has(l.id) || (view.games[l.id] || []).some(soon));
-  Promise.all(list.map(l => loadLeague(l, me))).then(() => {
+  list.forEach(l => view.pending.add(l.id));
+  // Ten requests at a time, so a phone on a slow connection sees the first scores early
+  const queue = [...list], worker = async () => { while (queue.length && me === run) await loadLeague(queue.shift(), me); };
+  Promise.all(Array.from({length: 10}, worker)).then(() => {
     if (me !== run || !onScores()) return;
     const live = Object.values(view.games).flat().some(soon);
     timer = setTimeout(() => refresh(false), live ? 30000 : 300000);
@@ -126,40 +275,48 @@ function status(g) {
 function gameHtml(g) {
   const open = view.open.has(g.id), id = "d" + g.id;
   if (g.bouts) return eventHtml(g, open, id);
+  if (g.board) return golfHtml(g, open, id);
   const over = g.state === "post", draw = over && !g.teams.some(t => t.won);
   const rows = g.teams.map(t => `<div class="tm ${over && !draw ? (t.won ? "won" : "lost") : ""}"><i ${color(t.color)}></i>
     <span class="nm">${t.rank ? `<small style="margin:0 4px 0 0">${t.rank}</small>` : ""}${esc(t.name)}${t.record && g.state !== "in" ? `<small>${esc(t.record)}</small>` : ""}</span>
-    <span class="pt">${g.state === "pre" ? "" : esc(t.score)}</span></div>`).join("");
-  return `<div class="game"><button class="row" data-open="${esc(g.id)}" aria-expanded="${open}" aria-controls="${esc(id)}"><div>${rows}</div>${status(g)}</button>
+    <span class="pt ${g.wide ? "wide" : ""}">${g.state === "pre" ? "" : esc(t.score)}</span></div>`).join("");
+  return `<div class="game"><button class="row" data-open="${esc(g.id)}" aria-expanded="${open}" aria-controls="${esc(id)}"><div>${rows}${g.wide && g.sub ? `<div class="sub">${esc(g.sub)}</div>` : ""}</div>${status(g)}</button>
     ${open ? `<div class="more" id="${esc(id)}">${moreHtml(g)}</div>` : ""}</div>`;
 }
 
 function moreHtml(g) {
   const n = Math.max(...g.teams.map(t => t.line.length));
-  const line = n ? `<div class="scroll"><table class="line"><tr><th>Team</th>${Array.from({length: n}, (_, i) => `<th>${i + 1}</th>`).join("")}<th>Total</th></tr>
+  const line = n ? `<div class="scroll"><table class="line"><tr><th>${g.league.sport === "Tennis" ? "Set" : "Team"}</th>${Array.from({length: n}, (_, i) => `<th>${i + 1}</th>`).join("")}<th>Total</th></tr>
     ${g.teams.map(t => `<tr><td>${esc(t.abbr)}</td>${Array.from({length: n}, (_, i) => `<td>${esc(t.line[i] ?? "")}</td>`).join("")}<td><b>${esc(t.score)}</b></td></tr>`).join("")}</table></div>` : "";
-  const place = [g.venue, g.tv && `On ${g.tv}`].filter(Boolean).map(esc).join(". ");
+  const place = [g.sub && !g.wide && g.sub, g.venue, g.tv && `On ${g.tv}`].filter(Boolean).map(esc).join(". ");
   const pair = historyLink(g);
   return `${line}${g.last && g.state === "in" ? `<p><b>Last play:</b> ${esc(g.last)}</p>` : ""}${place ? `<p class="mute">${place}</p>` : ""}
     <div class="acts">${pair ? `<a class="btn" href="${pair}">Every past meeting</a>` : ""}
-    ${g.teams.filter(t => t.id).map(t => { const k = teamKey(g, t), on = mine.has(k);
+    ${g.teams.filter(t => t.id && t.name !== "TBD").map(t => { const k = teamKey(g, t), on = mine.has(k);
       return `<button class="star" data-star="${esc(k)}" aria-pressed="${on}">${on ? "Following" : "Follow"} ${esc(t.name)}</button>`; }).join("")}</div>`;
 }
 
+function golfHtml(g, open, id) {
+  const lead = g.board[0], top = lead && g.state !== "pre" ? `${g.state === "post" ? "Won by" : "Leader:"} <b>${esc(lead.name)}</b> ${esc(lead.score)}` : g.dates;
+  return `<div class="game"><button class="row" data-open="${esc(g.id)}" aria-expanded="${open}" aria-controls="${esc(id)}"><div><div class="nm"><b>${esc(g.name)}</b></div><div class="nm">${top}</div></div>${status(g)}</button>
+    ${open ? `<div class="more" id="${esc(id)}"><p class="mute">${g.dates}</p>${g.state !== "pre" && lead ? `<table class="line"><tr><th>Player</th><th>To par</th></tr>${g.board.map(p => `<tr><td>${esc(p.name)}</td><td><b>${esc(p.score)}</b></td></tr>`).join("")}</table>` : `<p>The leaderboard appears here once play starts.</p>`}</div>` : ""}</div>`;
+}
+
 function eventHtml(g, open, id) {
-  const race = g.league.id === "f1", fights = [...g.bouts].reverse();
+  const race = g.league.sport === "Racing", fights = [...g.bouts].reverse();
   const main = race ? g.bouts.at(-1) : fights[0];
   const lead = race ? (main?.state === "post" ? `Won by ${esc(main.who[0]?.name)}` : `Race ${main ? main.at.toLocaleDateString([], {weekday: "short", month: "short", day: "numeric"}) : ""}`)
     : main ? main.who.map(w => w.won ? `<b>${esc(w.name)}</b>` : esc(w.name)).join(" vs. ") : "";
   const detail = race
-    ? `<table class="line">${g.bouts.map(b => `<tr><td>${esc(b.label)}</td><td class="l">${b.state === "post" ? b.who.slice(0, 3).map(w => esc(w.name)).join(", ")
+    ? `<table class="line">${g.bouts.map(b => `<tr><td>${esc(b.label || "Race")}</td><td class="l">${b.state === "post" ? b.who.slice(0, 3).map(w => esc(w.name)).join(", ")
         : b.at.toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"})}</td></tr>`).join("")}</table>`
     : `<table class="line">${fights.map(b => `<tr><td>${esc(b.label)}</td><td class="l">${b.who.map(w => w.won ? `<b>${esc(w.name)}</b>` : esc(w.name)).join(" vs. ")}</td></tr>`).join("")}</table><p class="mute">Winners in bold.</p>`;
   return `<div class="game"><button class="row" data-open="${esc(g.id)}" aria-expanded="${open}" aria-controls="${esc(id)}"><div><div class="nm"><b>${esc(g.name)}</b></div><div class="nm">${lead}</div></div>${status(g)}</button>
     ${open ? `<div class="more" id="${esc(id)}"><div class="scroll">${detail}</div></div>` : ""}</div>`;
 }
 
-const FILTERS = ["All", "Live now", "Football", "Basketball", "Baseball", "Hockey", "Soccer", "Racing", "Fighting"];
+const FILTERS = ["All", "Live now", ...Object.keys(FEED)];
+const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const rank = g => g.state === "in" ? 0 : g.state === "pre" ? 1 : 2;
 
 function drawScores() {
@@ -171,7 +328,8 @@ function drawScores() {
       return `<button data-day="${k}" class="${Math.abs(i) > 2 ? "far" : ""}" aria-pressed="${!i}">${k === today ? "Today" : x.toLocaleDateString("en-US", {weekday: "short"})}<b>${x.getDate()}</b></button>`; }).join("")}
     <button data-day="${ymd(addDays(d, 7))}" aria-label="A week later">&rsaquo;</button></div>
     <div class="chips" role="group" aria-label="Filter by sport">${FILTERS.map(f => `<button data-filter="${f}" aria-pressed="${f === view.filter}">${f}</button>`).join("")}</div>
-    <div id="games"></div>`;
+    <label class="find">Find a team, player or competition<input id="find" type="search" value="${esc(view.find)}" autocomplete="off"></label>
+    <div id="games" aria-live="off"></div>`;
   drawGames();
 }
 
@@ -181,21 +339,33 @@ function drawGames() {
   const focus = document.activeElement?.dataset, key = focus?.open ? `[data-open="${focus.open}"]` : focus?.star ? `[data-star="${focus.star}"]` : "";
   const fits = l => view.filter === "All" || view.filter === "Live now" || l.sport === view.filter;
   const shown = LEAGUES.filter(fits);
-  const pick = l => (view.games[l.id] || []).filter(g => view.filter !== "Live now" || g.state === "in").sort((a, b) => rank(a) - rank(b) || a.at - b.at);
+  const want = fold(view.find.trim()), hit = g => !want || fold([g.league.name, g.group, g.name, ...(g.teams || []).flatMap(t => [t.name, t.full]),
+    ...(g.bouts || []).flatMap(b => b.who.map(w => w.name)), ...(g.board || []).map(p => p.name)].join(" ")).includes(want);
+  const pick = l => (view.games[l.id] || []).filter(g => (view.filter !== "Live now" || g.state === "in") && hit(g)).sort((a, b) => rank(a) - rank(b) || a.at - b.at);
   const starred = shown.flatMap(pick).filter(isMine);
-  const block = (name, games) => games.length ? `<section><h2>${name}</h2><div class="games">${games.map(gameHtml).join("")}</div></section>` : "";
+  const LONG = 24;
+  const block = (name, games) => {
+    if (!games.length) return "";
+    const list = view.long.has(name) ? games : games.slice(0, LONG);
+    return `<section><h2>${esc(name)}</h2><div class="games">${list.map(gameHtml).join("")}</div>${games.length > list.length ? `<p><button data-long="${esc(name)}">Show all ${games.length} games</button></p>` : ""}</section>`;
+  };
+  // Cricket and tennis put many tournaments under one heading, so give each its own
+  const blocks = l => {
+    const list = pick(l).filter(g => !isMine(g)), groups = [...new Set(list.map(g => g.group))];
+    return groups.map(n => block(n ? `${l.sport}: ${n}` : l.name, list.filter(g => g.group === n))).join("");
+  };
   const some = shown.some(l => pick(l).length), busy = shown.some(l => view.pending.has(l.id) && !view.games[l.id]);
   const failed = shown.filter(l => view.failed.has(l.id)), none = shown.filter(l => view.games[l.id] && !view.games[l.id].length);
-  box.innerHTML = block("Teams you follow", starred) + shown.map(l => block(esc(l.name), pick(l).filter(g => !isMine(g)))).join("")
-    + (!some && !busy && failed.length < shown.length ? `<p>${view.filter === "Live now" ? "Nothing is being played right now. Pick All to see the day's schedule." : "No games on this day. Try another day or sport."}</p>` : "")
-    + (busy ? `<p class="mute">Loading scores…</p>` : "")
-    + (failed.length ? `<p class="note">The score feed didn't answer for ${failed.map(l => esc(l.name)).join(", ")}. ${failed.some(l => view.games[l.id]) ? "Scores shown for these may be old. " : ""}<button data-retry>Try again</button></p>` : "")
-    + (some && none.length && view.filter !== "Live now" ? `<p class="mute">No games today in ${none.map(l => esc(l.name)).join(", ")}.</p>`.replace("today", view.date === ymd(new Date()) ? "today" : "this day") : "")
+  box.innerHTML = block("Teams you follow", starred) + shown.map(blocks).join("")
+    + (!some && !busy && failed.length < shown.length ? `<p>${want ? `Nothing on this day matches "${esc(view.find.trim())}". Try another day or a shorter name.` : view.filter === "Live now" ? "Nothing is being played right now. Pick All to see the day's schedule." : "No games on this day. Try another day or sport."}</p>` : "")
+    + (busy ? `<p class="mute">Loading more competitions…</p>` : "")
+    + (failed.length && !busy ? `<p class="note">The score feed didn't answer for ${failed.length > 6 ? `${failed.length} competitions` : failed.map(l => esc(l.name)).join(", ")}. ${failed.some(l => view.games[l.id]) ? "Scores shown for these may be old. " : ""}<button data-retry>Try again</button></p>` : "")
+    + (some && none.length && view.filter !== "Live now" && !want && !busy ? `<p class="mute">Nothing scheduled on this day in ${none.length > 8 ? `${none.length} other competitions` : none.map(l => esc(l.name)).join(", ")}.</p>` : "")
     + (view.checked ? `<p class="mute">Last checked ${view.checked.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"})}. College lists show featured games. Times are in your time zone.</p>` : "");
   if (key) box.querySelector(key)?.focus();
 }
 
-function goDay(k) { view.date = k; view.games = {}; view.failed.clear(); view.open.clear(); drawScores(); refresh(true); }
+function goDay(k) { view.date = k; view.games = {}; view.failed.clear(); view.open.clear(); view.long.clear(); drawScores(); refresh(true); }
 
 /* ---------- standings ---------- */
 const TABLES = {
@@ -204,7 +374,11 @@ const TABLES = {
   Baseball: [["W", "wins"], ["L", "losses"], ["Pct", "winPercent"], ["GB", "gamesBehind"], ["Diff", "pointDifferential"], ["Last 10", "Last Ten Games"], ["Streak", "streak"]],
   Hockey: [["GP", "gamesPlayed"], ["W", "wins"], ["L", "losses"], ["OTL", "otLosses"], ["Pts", "points"], ["GF", "pointsFor"], ["GA", "pointsAgainst"], ["Diff", "pointDifferential"], ["Streak", "streak"]],
   Soccer: [["P", "gamesPlayed"], ["W", "wins"], ["D", "ties"], ["L", "losses"], ["GF", "pointsFor"], ["GA", "pointsAgainst"], ["GD", "pointDifferential"], ["Pts", "points"]],
-  Racing: [["Pts", "championshipPts"]],
+  Racing: [["Pts", "championshipPts"], ["Wins", "wins"]],
+  Rugby: [["P", "gamesPlayed"], ["W", "gamesWon"], ["D", "gamesDrawn"], ["L", "gamesLost"], ["PF", "pointsFor"], ["PA", "pointsAgainst"], ["Diff", "pointsDifference"], ["Bonus", "bonusPoints"], ["Pts", "points"]],
+  Volleyball: [["W", "wins"], ["L", "losses"], ["Pct", "winPercent"]],
+  Lacrosse: [["W", "wins"], ["L", "losses"], ["Pct", "winPercent"], ["GF", "pointsFor"], ["GA", "pointsAgainst"], ["Diff", "pointDifferential"]],
+  "More sports": [["P", "gamesPlayed"], ["W", "wins"], ["D", "ties"], ["L", "losses"], ["PF", "pointsFor"], ["PA", "pointsAgainst"], ["%", "percentage"], ["Pts", "points"]],
 };
 /* College tables repeat stat names for splits such as conference games: the overall figure comes first */
 function readStats(list) {
@@ -225,15 +399,15 @@ function readTables(json) {
   return out;
 }
 async function drawStandings(id) {
-  const lg = LEAGUES.find(l => l.id === id && TABLES[l.sport]) || LEAGUES[0];
-  main.innerHTML = `<h1>Standings</h1><div class="pick"><label>League<select id="league">${LEAGUES.filter(l => TABLES[l.sport]).map(l => `<option value="${l.id}" ${l === lg ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label></div><div id="tables"><p class="mute">Loading standings…</p></div>`;
+  const lg = LEAGUES.find(l => l.id === id && l.table) || LEAGUES[0];
+  main.innerHTML = `<h1>Standings</h1><div class="pick"><label>League<select id="league">${Object.keys(TABLES).map(k => `<optgroup label="${k}">${LEAGUES.filter(l => l.sport === k && l.table).map(l => `<option value="${l.id}" ${l === lg ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</optgroup>`).join("")}</select></label></div><div id="tables"><p class="mute">Loading standings…</p></div>`;
   const here = location.hash;
   let html;
   try {
-    const n = s => parseFloat(s) || 0, by = {Hockey: "points", Soccer: "points", Racing: "championshipPts"}[lg.sport] || "winPercent";
+    const n = s => parseFloat(s) || 0, by = {Hockey: "points", Racing: "championshipPts", Rugby: "points", "More sports": "points"}[lg.sport] || "winPercent";
     const tables = readTables(await getJson(`${API}v2/sports/${lg.path}/standings`));
     html = tables.map(t => {
-      t.rows.sort((a, b) => lg.sport === "Soccer" ? n(a.stat.rank) - n(b.stat.rank) : n(b.stat[by]) - n(a.stat[by]) || n(b.stat.wins) - n(a.stat.wins) || n(b.stat.pointDifferential) - n(a.stat.pointDifferential));
+      t.rows.sort((a, b) => a.stat.rank && b.stat.rank ? n(a.stat.rank) - n(b.stat.rank) : n(b.stat[by]) - n(a.stat[by]) || n(b.stat.wins) - n(a.stat.wins) || n(b.stat.pointDifferential) - n(a.stat.pointDifferential));
       const cols = TABLES[lg.sport].filter(([, k]) => t.rows.some(r => (r.stat[k] ?? "") !== "") || (k === "championshipPts" && t.rows.some(r => r.stat.points)));
       return `<section><h2>${esc(t.name)}</h2><div class="scroll"><table><tr><th>${lg.sport === "Racing" ? "Name" : "Team"}</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr>
         ${t.rows.map((r, i) => `<tr><td>${i + 1}. ${esc(r.name)}</td>${cols.map(([, k]) => `<td>${esc((r.stat[k] ?? (k === "championshipPts" ? r.stat.points : "")) || "")}</td>`).join("")}</tr>`).join("")}</table></div></section>`;
@@ -244,13 +418,21 @@ async function drawStandings(id) {
 }
 
 /* ---------- every meeting ---------- */
-const SPORTS = {soccer: {name: "International soccer", unit: "goals", since: "1872", level: "draw", levelled: "Drew"}, mlb: {name: "Baseball (MLB)", unit: "runs", since: "1876", level: "tie", levelled: "Tied"}, nfl: {name: "Football (NFL)", unit: "points", since: "1999", level: "tie", levelled: "Tied"}};
-const START = {soccer: ["Brazil", "Argentina"], mlb: ["New York Yankees", "Boston Red Sox"], nfl: ["Dallas Cowboys", "Philadelphia Eagles"]};
-const ESPN_MLB = {CHC: "CHN", CHW: "CHA", KC: "KCA", LAA: "ANA", LAD: "LAN", NYM: "NYN", NYY: "NYA", OAK: "ATH", SD: "SDN", SF: "SFN", STL: "SLN", TB: "TBA", WSH: "WAS"};
-const ESPN_NFL = {WSH: "WAS", LAR: "LA"};
+const draws = {level: "draw", levelled: "Drew"}, ties = {level: "tie", levelled: "Tied"};
+const SPORTS = {
+  soccer: {name: "Soccer: men's national teams", unit: "goals", since: "1872", ...draws}, wsoccer: {name: "Soccer: women's national teams", unit: "goals", since: "1956", ...draws},
+  nba: {name: "Basketball: NBA", unit: "points", since: "1946", ...ties}, wnba: {name: "Basketball: WNBA", unit: "points", since: "2002", ...ties},
+  mlb: {name: "Baseball: MLB", unit: "runs", since: "1876", ...ties}, nhl: {name: "Hockey: NHL", unit: "goals", since: "1917", ...ties},
+  nfl: {name: "Football: NFL", unit: "points", since: "1999", ...ties},
+};
+const START = {soccer: ["Brazil", "Argentina"], wsoccer: ["United States", "Germany"], nba: ["Boston Celtics", "Los Angeles Lakers"], wnba: ["New York Liberty", "Las Vegas Aces"],
+  mlb: ["New York Yankees", "Boston Red Sox"], nhl: ["Montreal Canadiens", "Toronto Maple Leafs"], nfl: ["Dallas Cowboys", "Philadelphia Eagles"]};
+/* Which record book a live game belongs to. Names there match the feed's, except these. */
+const BOOK = {nfl: "nfl", mlb: "mlb", nba: "nba", wnba: "wnba", nhl: "nhl", wc: "soccer", fr: "soccer", unl: "soccer", afcon: "soccer", wcqe: "soccer", wwc: "wsoccer", frw: "wsoccer"};
+const SAME = {"Türkiye": "Turkey", "Czechia": "Czech Republic", "Congo DR": "DR Congo", "Bosnia-Herzegovina": "Bosnia and Herzegovina", "Ireland": "Republic of Ireland", "Côte d'Ivoire": "Ivory Coast", "USA": "United States", "Cabo Verde": "Cape Verde", "China": "China PR"};
 function historyLink(g) {
-  const map = {nfl: ESPN_NFL, mlb: ESPN_MLB}[g.league.id];
-  return map && g.teams.every(t => t.abbr) ? `#/meetings/${g.league.id}/${g.teams.map(t => encodeURIComponent(map[t.abbr] || t.abbr)).join("/")}` : "";
+  const book = BOOK[g.league.id];
+  return book && g.teams.every(t => t.full && t.full !== "TBD") ? `#/meetings/${book}/${g.teams.map(t => encodeURIComponent(SAME[t.full] || t.full)).join("/")}` : "";
 }
 
 /* Every game of team a as {date, opp, home, neutral, us, them, note, so}; so is 1 for a shootout win, 2 for a loss */
@@ -269,6 +451,7 @@ async function drawMeetings(sport, ka, kb) {
     const db = await need(sport);
     const find = k => k == null ? -1 : Math.max(db.codes ? db.codes.indexOf(k) : -1, db.teams.indexOf(k));
     let a = find(ka), b = kb === "all" ? null : find(kb);
+    const lost = [ka, kb === "all" ? null : kb].filter(k => k && find(k) < 0);
     if (a < 0) { a = db.teams.indexOf(START[sport][0]); b = db.teams.indexOf(START[sport][1]); }
     if (b === -1 || b === a) b = null;
     const all = await gamesOf(sport, db, a);
@@ -277,7 +460,7 @@ async function drawMeetings(sport, ka, kb) {
     const opts = (sel, skip) => names.filter(n => n[1] !== skip).map(([n, i]) => `<option value="${esc(n)}" ${i === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
     const top = `<h1>Every meeting</h1><div class="pick"><label>Sport<select id="sport">${Object.entries(SPORTS).map(([k, v]) => `<option value="${k}" ${k === sport ? "selected" : ""}>${v.name}</option>`).join("")}</select></label>
       <label>Team<select id="ta">${opts(a, -1)}</select></label><label>Opponent<select id="tb"><option value="all">All opponents</option>${opts(b, a)}</select></label></div>`;
-    main.innerHTML = top + (b == null ? opponentsHtml(db, S, sport, a, all) : pairHtml(db, S, sport, a, b, all.filter(g => g.opp === b)));
+    main.innerHTML = top + (lost.length ? `<p class="note">These records don't have ${lost.map(esc).join(" or ")}. Pick a team from the list.</p>` : "") + (b == null ? opponentsHtml(db, S, sport, a, all) : pairHtml(db, S, sport, a, b, all.filter(g => g.opp === b)));
     ribbonEvents();
   } catch { if (location.hash === here) main.innerHTML = `<h1>Every meeting</h1><p class="note">The history file didn't load. Reload the page to try again.</p>`; }
 }
@@ -366,7 +549,10 @@ async function drawAbout() {
   main.innerHTML = `<h1>About the data</h1>
     <p>Scorebook is a personal, non-commercial project. It has no ads, tracking or accounts. The teams you follow are saved only in this browser.</p>
     <h2>Live scores and standings</h2><p>These come straight from ESPN's public web feed to your browser. ESPN doesn't document or guarantee that feed, so it can change or stop without notice. Scorebook is not connected to ESPN or any league.</p>
-    <h2>International soccer</h2><p>${a("https://github.com/martj42/international_results", "International football results")} by Mart Jürisoo, public domain (CC0). Men's full internationals since 1872.${upTo("soccer")} Shootouts count as draws, with the winner noted.</p>
+    <h2>What isn't covered</h2><p>No free source covers every sport. Scorebook has no live scores yet for boxing, MotoGP, badminton, table tennis, handball, darts, netball, athletics, swimming, para sport or esports, among others. College lists show the feed's featured games.</p>
+    <h2>International soccer</h2><p>${a("https://github.com/martj42/international_results", "Men's results")} and ${a("https://github.com/martj42/womens-international-results", "women's results")} by Mart Jürisoo, both public domain. Men:${upTo("soccer")} Women:${upTo("wsoccer")} Shootouts count as draws, with the winner noted where the source has it.</p>
+    <h2>NBA and WNBA</h2><p>NBA games to 2015 from ${a("https://github.com/fivethirtyeight/data/tree/master/nba-elo", "FiveThirtyEight")}, ${a("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}. Later NBA games and all WNBA games from ${a("https://github.com/sportsdataverse/sportsdataverse-data", "SportsDataverse")} (sportsdataverse.org), ${a("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}. NBA:${upTo("nba")} ABA games between today's clubs are included. WNBA:${upTo("wnba")} The WNBA's first five seasons, 1997 to 2001, aren't in the source.</p>
+    <h2>NHL</h2><p>Games to 2009 from ${a("https://github.com/Neil-Paine-1/NHL-Player-And-Team-Ratings", "Neil Paine")}, MIT license. Later games from ${a("https://github.com/sportsdataverse/sportsdataverse-data", "SportsDataverse")}, CC BY 4.0.${upTo("nhl")} The early source misses a few games in some seasons. Utah's record includes the Arizona Coyotes and the first Winnipeg Jets; today's Winnipeg includes the Atlanta Thrashers.</p>
     <h2>NFL</h2><p>${a("https://github.com/nflverse/nflverse-data", "nflverse")}, ${a("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")}. Games since the 1999 season, playoffs included.${upTo("nfl")} Moved teams keep their history: the Raiders, Chargers and Rams are counted under their current cities.</p>
     <h2>Baseball</h2><p>${a("https://github.com/chadwickbureau/retrosheet", "Chadwick Bureau's copy")} of Retrosheet. Today's 30 clubs, with the games they played under earlier names and cities, postseason included.${upTo("mlb")} New games arrive when Retrosheet publishes a release.</p>
     <p class="note">The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at ${a("https://www.retrosheet.org", "www.retrosheet.org")}.</p>
@@ -400,10 +586,12 @@ main.addEventListener("click", e => {
   else if (d.filter) { view.filter = d.filter; drawScores(); main.querySelector(`[data-filter="${d.filter}"]`).focus(); }
   else if (d.open) { view.open.has(d.open) ? view.open.delete(d.open) : view.open.add(d.open); drawGames(); }
   else if (d.star) { mine.has(d.star) ? mine.delete(d.star) : mine.add(d.star); store.set("teams", [...mine]); drawGames(); }
+  else if (d.long) { view.long.add(d.long); drawGames(); }
   else if ("retry" in d) refresh(false);
   else if ("again" in d) route();
   else if ("all" in d) { document.getElementById("list").tBodies[0].append(document.getElementById("rest").content); t.parentElement.remove(); }
 });
+main.addEventListener("input", e => { if (e.target.id === "find") { view.find = e.target.value; drawGames(); } });
 main.addEventListener("change", e => {
   const v = id => encodeURIComponent(document.getElementById(id).value), id = e.target.id;
   if (id === "league") location.hash = "#/standings/" + v(id);
