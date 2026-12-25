@@ -229,15 +229,28 @@ const mine = new Set(store.get("teams", []));
 const teamKey = (g, t) => `${g.league.id}:${t.id}`;
 const isMine = g => g.teams?.some(t => mine.has(teamKey(g, t)));
 
+/* The feed files a match under its date where it is played, so today also needs the current list for ones already under way */
+async function loadCricket(league) {
+  const url = `${API}v2/scoreboard/header?sport=cricket&region=us&lang=en`, today = view.date === ymd(new Date());
+  const [day, now] = await Promise.all([getJson(`${url}&dates=${view.date}`), today ? getJson(url) : {}]);
+  const list = readFeed(day, league), ids = new Set(list.map(g => g.id));
+  return [...list, ...readFeed(now, league).filter(g => !ids.has(g.id) && (g.state === "in" || ymd(g.at) === view.date))];
+}
+
 async function loadLeague(league, me) {
   view.pending.add(league.id);
   try {
-    const j = await getJson(league.sport === "Cricket" ? `${API}v2/scoreboard/header?sport=cricket&region=us&lang=en&dates=${view.date}` : `${API}site/v2/sports/${league.path}/scoreboard?dates=${view.date}`);
+    const games = league.sport === "Cricket" ? await loadCricket(league)
+      : readFeed(await getJson(`${API}site/v2/sports/${league.path}/scoreboard?dates=${view.date}`), league);
     if (me !== run) return;
-    view.games[league.id] = readFeed(j, league);
+    view.games[league.id] = games;
     view.failed.delete(league.id);
     view.checked = new Date();
-  } catch { if (me === run) view.failed.add(league.id); }
+  } catch (e) {
+    if (me !== run) return;
+    // Out of season the feed answers 400 or 404 for some competitions: that means no games, not a fault
+    if (/^40[04]$/.test(e.message)) { view.games[league.id] = []; view.failed.delete(league.id); } else view.failed.add(league.id);
+  }
   if (me === run) { view.pending.delete(league.id); soonDraw(); }
 }
 /* Many leagues answer at once: draw at most five times a second */
@@ -409,10 +422,13 @@ async function drawStandings(id) {
     html = tables.map(t => {
       t.rows.sort((a, b) => a.stat.rank && b.stat.rank ? n(a.stat.rank) - n(b.stat.rank) : n(b.stat[by]) - n(a.stat[by]) || n(b.stat.wins) - n(a.stat.wins) || n(b.stat.pointDifferential) - n(a.stat.pointDifferential));
       const cols = TABLES[lg.sport].filter(([, k]) => t.rows.some(r => (r.stat[k] ?? "") !== "") || (k === "championshipPts" && t.rows.some(r => r.stat.points)));
+      // Drop columns the feed leaves at zero for everyone, unless the season simply hasn't started
+      const some = cols.filter(([, k]) => t.rows.some(r => /[1-9]/.test(r.stat[k] ?? ""))), started = some.length > 0;
+      if (started) cols.splice(0, cols.length, ...cols.filter(c => some.includes(c) || ["wins", "losses", "ties", "gamesWon", "gamesLost", "gamesDrawn", "championshipPts"].includes(c[1])));
       return `<section><h2>${esc(t.name)}</h2><div class="scroll"><table><tr><th>${lg.sport === "Racing" ? "Name" : "Team"}</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr>
         ${t.rows.map((r, i) => `<tr><td>${i + 1}. ${esc(r.name)}</td>${cols.map(([, k]) => `<td>${esc((r.stat[k] ?? (k === "championshipPts" ? r.stat.points : "")) || "")}</td>`).join("")}</tr>`).join("")}</table></div></section>`;
     }).join("");
-    html = html ? `<div class="two">${html}</div><p class="mute">Ordered by record. Leagues break ties by their own rules, so tied teams may be placed differently in the official table.</p>` : "<p>The feed has no standings for this league right now.</p>";
+    html = html ? `<div class="two">${html}</div><p class="mute">Ordered by record. Leagues break ties by their own rules, so tied teams may be placed differently in the official table. Between seasons, the feed shows the last one\u2019s final table.</p>` : "<p>The feed has no standings for this league right now.</p>";
   } catch { html = `<p class="note">The standings feed didn't answer. <button data-again>Try again</button></p>`; }
   if (location.hash === here) document.getElementById("tables").innerHTML = html;
 }
@@ -429,7 +445,7 @@ const START = {soccer: ["Brazil", "Argentina"], wsoccer: ["United States", "Germ
   mlb: ["New York Yankees", "Boston Red Sox"], nhl: ["Montreal Canadiens", "Toronto Maple Leafs"], nfl: ["Dallas Cowboys", "Philadelphia Eagles"]};
 /* Which record book a live game belongs to. Names there match the feed's, except these. */
 const BOOK = {nfl: "nfl", mlb: "mlb", nba: "nba", wnba: "wnba", nhl: "nhl", wc: "soccer", fr: "soccer", unl: "soccer", afcon: "soccer", wcqe: "soccer", wwc: "wsoccer", frw: "wsoccer"};
-const SAME = {"Türkiye": "Turkey", "Czechia": "Czech Republic", "Congo DR": "DR Congo", "Bosnia-Herzegovina": "Bosnia and Herzegovina", "Ireland": "Republic of Ireland", "Côte d'Ivoire": "Ivory Coast", "USA": "United States", "Cabo Verde": "Cape Verde", "China": "China PR"};
+const SAME = {"Türkiye": "Turkey", "Czechia": "Czech Republic", "Congo DR": "DR Congo", "Bosnia-Herzegovina": "Bosnia and Herzegovina", "Ireland": "Republic of Ireland", "Côte d'Ivoire": "Ivory Coast", "USA": "United States", "Cabo Verde": "Cape Verde", "St. Martin": "Saint Martin", "St. Vincent and the Grenadines": "Saint Vincent and the Grenadines", "Catalunya": "Catalonia"};
 function historyLink(g) {
   const book = BOOK[g.league.id];
   return book && g.teams.every(t => t.full && t.full !== "TBD") ? `#/meetings/${book}/${g.teams.map(t => encodeURIComponent(SAME[t.full] || t.full)).join("/")}` : "";
