@@ -24,7 +24,9 @@ The list is `FEED` at the top of `app.js`: an id, the name to show, the path in 
 
 ## Languages
 
-English, Spanish and French. The site picks the reader's browser language, a menu in the header changes it, and `?lang=es` or `?lang=fr` in a link opens it in that language.
+English, Spanish, French, Portuguese, German, Italian, Russian, Arabic, Hindi, Chinese, Japanese, Indonesian and Swahili. The site picks the reader's browser language, a menu in the header changes it, and `?lang=es` (or any code in `LANGS`) in a link opens it in that language. Arabic is laid out right to left.
+
+Spanish and French are complete. The other ten cover the interface, game status and main competitions; smaller competitions and the long texts on the About page stay in English. None has been reviewed by a native speaker yet.
 
 Each language is one file in `data/lang`, with the English text as the key. To add one, copy `es.js`, translate the right-hand side, and add its code and name to `LANGS` in `app.js`. Text without a translation shows in English. Country names come from the browser.
 

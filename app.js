@@ -20,7 +20,7 @@ const files = {}, waiting = {};
 window.SB = (name, value) => { files[name] = value; };
 const need = name => files[name] ? Promise.resolve(files[name]) : waiting[name] ??= new Promise((ok, no) => {
   const s = document.createElement("script");
-  s.src = `data/${name}.js${name.startsWith("lang/") ? "?v=4" : ""}`;
+  s.src = `data/${name}.js${name.startsWith("lang/") ? "?v=5" : ""}`;
   s.onload = () => ok(files[name]);
   s.onerror = () => { delete waiting[name]; s.remove(); no(new Error(name)); };
   document.head.append(s);
@@ -28,7 +28,8 @@ const need = name => files[name] ? Promise.resolve(files[name]) : waiting[name] 
 
 /* ---------- languages ---------- */
 /* The English text is the key. Each other language is a file in data/lang; anything it lacks stays in English. */
-const LANGS = {en: "English", es: "Español", fr: "Français"};
+const LANGS = {en: "English", es: "Español", fr: "Français", pt: "Português", de: "Deutsch", it: "Italiano", ru: "Русский", ar: "العربية", hi: "हिन्दी", zh: "中文", ja: "日本語", id: "Bahasa Indonesia", sw: "Kiswahili"};
+const RTL = new Set(["ar"]);
 let lang = "en", dict = {}, regions;
 const missing = new Set();
 const fill = (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : s;
@@ -37,7 +38,11 @@ const T = (key, v) => { if (!(key in dict) && lang !== "en") missing.add(key); r
 const known = s => dict[s] ?? s;
 const plural = (n, one, many = one + "s") => T("{n} " + (new Intl.PluralRules(lang).select(n) === "one" ? one : many), {n: num(n)});
 /* The reader's own regional format if it is in the chosen language, so times follow their 12 or 24 hour habit */
-const loc = () => (navigator.languages || []).find(l => l.split("-")[0] === lang) || {en: "en-US"}[lang] || lang;
+const loc = () => {
+  const l = (navigator.languages || []).find(x => x.split("-")[0] === lang) || {en: "en-US", zh: "zh-CN"}[lang] || lang;
+  // Some regions default to other digits or calendars; scores and seasons here use 0 to 9 and Gregorian years
+  return l.includes("-u-") ? l : l + "-u-ca-gregory-nu-latn";
+};
 
 const CODES = {"Ivory Coast": "CI", "DR Congo": "CD", "Congo DR": "CD", "Congo": "CG", "Turkey": "TR", "Czech Republic": "CZ", "USA": "US", "Republic of Ireland": "IE", "China PR": "CN",
   "Great Britain": "GB", "Macau": "MO", "Hong Kong": "HK", "Hong Kong, China": "HK", "Palestine": "PS", "Myanmar": "MM", "Bosnia-Herzegovina": "BA", "United States Virgin Islands": "VI", "Chinese Taipei": "TW", "Korea Republic": "KR", "Falkland Islands": "FK", "Saint Vincent and the Grenadines": "VC", "Micronesia": "FM", "Sint Maarten": "SX"};
@@ -83,6 +88,7 @@ async function setLang(l) {
   if (l === "en") dict = {};
   lang = l;
   document.documentElement.lang = l;
+  document.documentElement.dir = RTL.has(l) ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T(e.dataset.t); });
   const box = document.getElementById("lang");
   if (!box) return; // an older cached page without the menu
@@ -401,7 +407,8 @@ function drawScores() {
   main.innerHTML = `<h1>${title}</h1>
     <div class="days" role="group" aria-label="${T("Pick a day")}"><button data-day="${ymd(addDays(d, -7))}" aria-label="${T("A week earlier")}">&lsaquo;</button>
     ${[-3, -2, -1, 0, 1, 2, 3].map(i => { const x = addDays(d, i), k = ymd(x);
-      return `<button data-day="${k}" class="${Math.abs(i) > 2 ? "far" : ""}" aria-pressed="${!i}">${k === today ? T("Today") : x.toLocaleDateString(loc(), {weekday: "short"})}<b>${x.getDate()}</b></button>`; }).join("")}
+      const name = k === today ? T("Today") : x.toLocaleDateString(loc(), {weekday: "short"});
+      return `<button data-day="${k}" class="${Math.abs(i) > 2 ? "far" : ""} ${name.length > 5 ? "long" : ""}" aria-pressed="${!i}">${name}<b>${x.getDate()}</b></button>`; }).join("")}
     <button data-day="${ymd(addDays(d, 7))}" aria-label="${T("A week later")}">&rsaquo;</button></div>
     <div class="chips" role="group" aria-label="${T("Filter by sport")}">${FILTERS.map(f => `<button data-filter="${f}" aria-pressed="${f === view.filter}">${T(f)}</button>`).join("")}</div>
     <label class="find">${T("Find a team, player or competition")}<input id="find" type="search" value="${esc(view.find)}" autocomplete="off"></label>
@@ -559,7 +566,8 @@ function pairHtml(db, S, sport, a, b, gs) {
   const A = esc(labelOf(sport, db.teams[a])), B = esc(labelOf(sport, db.teams[b]));
   if (!gs.length) return `<h2>${T("{a} and {b} have never met", {a: A, b: B})}</h2><p>${T("The records here go back to {y}. Choose All opponents to see who {a} has played.", {y: S.since, a: A})}</p>`;
   const c = count(gs), last = gs.at(-1), best = (k, l) => gs.filter(g => g[k] > g[l]).sort((x, y) => (y[k] - y[l]) - (x[k] - x[l]) || y[k] - x[k])[0];
-  const score = g => `${Math.max(g.us, g.them)}\u2013${Math.min(g.us, g.them)}`;
+  // Isolated, so a score reads the same way inside right-to-left text
+  const score = g => `\u2066${Math.max(g.us, g.them)}\u2013${Math.min(g.us, g.them)}\u2069`;
   const say = g => (g.us === g.them ? T(`${S.levelled} {s}`, {s: score(g)}) : T("{a} won {s}", {a: g.us > g.them ? A : B, s: score(g)}))
     + (g.so ? `, ${T("{a} on penalties", {a: g.so === 1 ? A : B})}` : "") + `, ${longDate(g.date)}`;
   const side = g => g.us > g.them ? 1 : g.us < g.them ? -1 : 0;
@@ -626,11 +634,13 @@ async function drawAbout() {
   let r = {};
   try { r = await need("about"); } catch { /* the page still reads well without counts */ }
   if (location.hash !== "#/about") return;
-  const upTo = k => r[k] ? T(k === "f1" ? "{n} races, up to {d}." : "{n} games, up to {d}.", {n: num(r[k].count), d: longDate(r[k].last)}) : "";
+  // Newer languages have the interface but not this page's long texts: those stay fully in English, dates included
+  const full = lang === "en" || "What isn't covered" in dict;
+  const upTo = k => r[k] ? T(k === "f1" ? "{n} races, up to {d}." : "{n} games, up to {d}.", {n: num(r[k].count), d: full ? longDate(r[k].last) : fromYmd(r[k].last).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}) : "";
   const a = (u, t) => `<a href="${u}">${t}</a>`, cc = a("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"), sdv = a("https://github.com/sportsdataverse/sportsdataverse-data", "SportsDataverse");
-  const part = (h, text, v) => `<h2>${T(h)}</h2><p>${T(text, v)}</p>`;
+  const part = (h, text, v) => `<h2>${T(h)}</h2><p dir="auto">${T(text, v)}</p>`;
   main.innerHTML = `<h1>${T("About the data")}</h1>
-    <p>${T("Scorebook is a personal, non-commercial project. It has no ads, tracking or accounts. The teams you follow and your language are saved only in this browser.")}</p>`
+    <p>${T("Scorebook is a personal, non-commercial project. It has no ads, tracking or accounts. The teams you follow and your language are saved only in this browser.")}</p>${full ? "" : `<p class="note">${T("The details below are in English.")}</p>`}`
     + part("Live scores and standings", "These come straight from ESPN's public web feed to your browser. ESPN doesn't document or guarantee that feed, so it can change or stop without notice. Scorebook is not connected to ESPN or any league.")
     + part("What isn't covered", "No free source covers every sport. Scorebook has no live scores yet for boxing, MotoGP, badminton, table tennis, handball, darts, netball, athletics, swimming, para sport or esports, among others. College lists show the feed's featured games.")
     + part("International soccer", "{men} and {women} by Mart Jürisoo, both public domain. Men: {m} Women: {w} Shootouts count as draws, with the winner noted where the source has it.",
@@ -641,9 +651,9 @@ async function drawAbout() {
       {np: a("https://github.com/Neil-Paine-1/NHL-Player-And-Team-Ratings", "Neil Paine"), sdv, cc, n: upTo("nhl")})
     + part("NFL", "{nv}, {cc}. Games since the 1999 season, playoffs included. {n} Moved teams keep their history: the Raiders, Chargers and Rams are counted under their current cities.", {nv: a("https://github.com/nflverse/nflverse-data", "nflverse"), cc, n: upTo("nfl")})
     + part("Baseball", "{cb} of Retrosheet. Today's 30 clubs, with the games they played under earlier names and cities, postseason included. {n} New games arrive when Retrosheet publishes a release.", {cb: a("https://github.com/chadwickbureau/retrosheet", T("Chadwick Bureau's copy")), n: upTo("mlb")})
-    + `<p class="note" lang="en">The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at ${a("https://www.retrosheet.org", "www.retrosheet.org")}.</p>`
+    + `<p class="note" lang="en" dir="ltr">The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at ${a("https://www.retrosheet.org", "www.retrosheet.org")}.</p>`
     + part("Formula 1", "{f}, {cc}. Every championship race since 1950. {n} When drivers shared a winning car, each is credited with the win.", {f: a("https://github.com/f1db/f1db", "F1DB"), cc, n: upTo("f1")})
-    + `<p class="mute">${T("Scorebook reshaped these datasets to fit the site. Team names belong to their owners.")}</p>`;
+    + `<p class="mute" dir="auto">${T("Scorebook reshaped these datasets to fit the site. Team names belong to their owners.")}</p>`;
 }
 
 /* ---------- routing ---------- */
