@@ -22,6 +22,12 @@ It is a static site: no server, no accounts, no API keys. Open `index.html` in a
 
 The list is `FEED` at the top of `app.js`: an id, the name to show, the path in the feed, and `-` if the feed has no standings for it.
 
+## Languages
+
+English, Spanish and French. The site picks the reader's browser language, a menu in the header changes it, and `?lang=es` or `?lang=fr` in a link opens it in that language.
+
+Each language is one file in `data/lang`, with the English text as the key. To add one, copy `es.js`, translate the right-hand side, and add its code and name to `LANGS` in `app.js`. Text without a translation shows in English. Country names come from the browser.
+
 ## Daily refresh
 
 `.github/workflows/refresh.yml` runs `scripts/fetch.sh` and `scripts/build.py` every day. If a data file shrinks by more than 20%, the build stops and the site keeps its current files.

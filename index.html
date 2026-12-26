@@ -6,22 +6,23 @@
 <title>Scorebook: live scores and every past meeting</title>
 <meta name="description" content="Live scores from more than 100 competitions, plus the full history of any two teams: national soccer teams, the NBA, WNBA, MLB, NHL and NFL, and every Formula 1 season.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317714a'/%3E%3Cpath d='M16 5 27 16 16 27 5 16z' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-t="Skip to content">Skip to content</a>
 <header>
   <a class="brand" href="#/scores">Scorebook</a>
   <nav aria-label="Main">
-    <a href="#/scores">Scores</a>
-    <a href="#/standings">Standings</a>
-    <a href="#/meetings">Every meeting</a>
-    <a href="#/f1">Formula 1</a>
-    <a href="#/about">About</a>
+    <a href="#/scores" data-t="Scores">Scores</a>
+    <a href="#/standings" data-t="Standings">Standings</a>
+    <a href="#/meetings" data-t="Every meeting">Every meeting</a>
+    <a href="#/f1" data-t="Formula 1">Formula 1</a>
+    <a href="#/about" data-t="About">About</a>
   </nav>
+  <select id="lang" aria-label="Language"><option>English</option></select>
 </header>
 <main id="main" tabindex="-1"></main>
 <noscript><p style="padding:2rem">Scorebook needs JavaScript to load scores.</p></noscript>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
