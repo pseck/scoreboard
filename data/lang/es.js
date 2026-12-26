@@ -431,5 +431,11 @@ SB("lang/es",{
 "South Ossetia": "Osetia del Sur",
 "Chechnya": "Chechenia",
 "Occitania": "Occitania",
-"Provence": "Provenza"
+"Provence": "Provenza",
+"{a} won by an innings and {n} runs": "{a} ganó por una entrada y {n} carreras",
+"Match drawn": "Partido sin ganador",
+"{a} won the Super Over": "{a} ganó el Super Over",
+"{a} led on first innings": "{a} en ventaja en la primera entrada",
+"Match abandoned without a ball bowled": "Partido cancelado antes de empezar",
+"Qualifying Final": "Final de la previa"
 })

@@ -20,7 +20,7 @@ const files = {}, waiting = {};
 window.SB = (name, value) => { files[name] = value; };
 const need = name => files[name] ? Promise.resolve(files[name]) : waiting[name] ??= new Promise((ok, no) => {
   const s = document.createElement("script");
-  s.src = `data/${name}.js`;
+  s.src = `data/${name}.js${name.startsWith("lang/") ? "?v=4" : ""}`;
   s.onload = () => ok(files[name]);
   s.onerror = () => { delete waiting[name]; s.remove(); no(new Error(name)); };
   document.head.append(s);
@@ -69,6 +69,9 @@ function inWords(s) {
   if ((m = /^(Qualifying )?(\d+)(?:st|nd|rd|th) Round$/.exec(s))) return T(m[1] ? "Qualifying round {n}" : "Round {n}", {n: m[2]});
   if ((m = /^(Round|Round of|Group|Day) (\w+)$/.exec(s))) return T(`${m[1]} {n}`, {n: m[2]});
   if ((m = /^(\d+)(?:st|nd|rd|th) (Test|T20I|T20|ODI|Match)$/.exec(s))) return `${T(m[2])} ${m[1]}`;
+  if ((m = /^(.+) \(DLS method\)$/.exec(s))) return `${inWords(m[1])} (DLS)`;
+  if ((m = /^(.+) won by an innings and (\d+) runs?$/.exec(s))) return T("{a} won by an innings and {n} runs", {a: nation(m[1]), n: m[2]});
+  if ((m = /^Match (drawn|tied) \((.+) won (?:on|the) (1st innings|Super Over)\)$/.exec(s))) return `${T("Match " + m[1])} (${T(m[3] === "Super Over" ? "{a} won the Super Over" : "{a} led on first innings", {a: nation(m[2])})})`;
   if ((m = /^(.+) won by (\d+) (run|wicket)s?(?: \(with (\d+) balls? remaining\))?$/.exec(s))) return T(`{a} won by {n} ${m[3]}s`, {a: nation(m[1]), n: m[2]}) + (m[4] ? T(" ({n} balls left)", {n: m[4]}) : "");
   if ((m = /^(.+) won the toss and elected to (field|bat)/.exec(s))) return T(`{a} won the toss and chose to ${m[2]}`, {a: nation(m[1])});
   if ((m = /^W (.+)$/.exec(s))) return T("Women: {x}", {x: known(m[1])});
